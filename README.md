@@ -33,6 +33,8 @@ The configuration file is located at `~/.config/miro-pdf/miro.conf` (or `.config
 
 Every binding that is possible is bound at least once in the default configuration file.
 
+Your bindings are added to the default ones. A binding on keys that already have a default action in the same mode replaces that default.
+
 ### Configuration File Format
 
 The configuration file uses a simple text format with three types of commands and comments:

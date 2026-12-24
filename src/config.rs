@@ -676,17 +676,27 @@ impl Config {
     }
 
     fn merge_configs(mut base: Config, overrider: &Config) -> Config {
+        // Dispatching stops at the first match, so a base binding has to make
+        // way for an overriding one with the same keys. One that is the start
+        // of an overriding key chord would keep the chord from completing.
         for (mode, binds) in &overrider.keyboard {
-            let base_binds = base.keyboard.entry(*mode).or_default();
-            for binding in binds.as_slice() {
-                base_binds.push(binding.clone());
-            }
+            let base_binds = base.keyboard.remove(mode).unwrap_or_default().into_vec();
+            let merged = base_binds
+                .into_iter()
+                .filter(|base_bind| {
+                    !binds
+                        .as_slice()
+                        .iter()
+                        .any(|bind| bind.seq.as_slice().starts_with(base_bind.seq.as_slice()))
+                })
+                .chain(binds.as_slice().iter().cloned())
+                .collect();
+            base.keyboard.insert(*mode, merged);
         }
         for (mode, bindings) in &overrider.mouse {
             let base_bindings = base.mouse.entry(*mode).or_default();
-            for binding in bindings {
-                base_bindings.push(*binding);
-            }
+            base_bindings.retain(|(input, _)| !bindings.iter().any(|(i, _)| i == input));
+            base_bindings.extend(bindings);
         }
         base.binding_mode = overrider.binding_mode;
         base.rpc_enabled = overrider.rpc_enabled;
@@ -1652,6 +1662,45 @@ MouseBind Ctrl+ScrollUp ZoomIn
                 modifiers: MouseModifiers::default()
             }),
             Some(MouseAction::Panning)
+        );
+    }
+
+    #[test]
+    pub fn user_bindings_replace_defaults_on_the_same_keys() {
+        fn dispatch(config: &mut Config, keys: &str) -> Option<BindableMessage> {
+            let binds = config.keyboard.get_mut(&BindingMode::Normal).unwrap();
+            let seq = KeySeq::from_str(keys).unwrap();
+            let mut action = None;
+            for input in seq.as_slice() {
+                action = binds.dispatch(*input).copied();
+            }
+            action
+        }
+
+        let user = Config::parse_with_errors(
+            r#"
+Bind Ctrl+- Normal RotatePageCounterClockwise
+Bind "j j" Normal NextPage
+MouseBind MouseLeft Normal Selection
+"#,
+        );
+        assert!(!user.has_errors(), "{}", user.format_errors());
+        let mut config = Config::merge_configs(Config::default(), &user.config);
+
+        assert_eq!(
+            dispatch(&mut config, "Ctrl+-"),
+            Some(BindableMessage::RotatePageCounterClockwise)
+        );
+        // The default for j would fire before the chord is complete.
+        assert_eq!(
+            dispatch(&mut config, "j j"),
+            Some(BindableMessage::NextPage)
+        );
+        // Defaults on other keys stay.
+        assert_eq!(dispatch(&mut config, "-"), Some(BindableMessage::ZoomOut));
+        assert_eq!(
+            config.get_mouse_action(MouseInput::from_str("MouseLeft").unwrap()),
+            Some(MouseAction::Selection)
         );
     }
 
