@@ -449,7 +449,7 @@ impl Config {
             eprintln!("{}", parse_result.format_warnings());
         }
 
-        Ok(Self::merge_configs(Self::default(), &parse_result.config))
+        Ok(parse_result.config)
     }
 
     pub fn parse_with_errors(s: &str) -> ConfigParseResult {
@@ -672,33 +672,7 @@ impl Config {
     pub fn system_config_path() -> Result<PathBuf> {
         Ok(home::home_dir()
             .ok_or(anyhow!("No home directory could be determined"))?
-            .join("./.config/miro-pdf/miro.conf"))
-    }
-
-    fn merge_configs(mut base: Config, overrider: &Config) -> Config {
-        for (mode, binds) in &overrider.keyboard {
-            let base_binds = base.keyboard.entry(*mode).or_default();
-            for binding in binds.as_slice() {
-                base_binds.push(binding.clone());
-            }
-        }
-        for (mode, bindings) in &overrider.mouse {
-            let base_bindings = base.mouse.entry(*mode).or_default();
-            for binding in bindings {
-                base_bindings.push(*binding);
-            }
-        }
-        base.binding_mode = overrider.binding_mode;
-        base.rpc_enabled = overrider.rpc_enabled;
-        base.rpc_port = overrider.rpc_port;
-        base.rpc_allow_lan = overrider.rpc_allow_lan;
-        base.trackpad_sensitivity = overrider.trackpad_sensitivity;
-        base.page_borders = overrider.page_borders;
-        base.dark_mode = overrider.dark_mode;
-        base.invert_pdf = overrider.invert_pdf;
-        base.open_sidebar = overrider.open_sidebar;
-        base.default_search_method = overrider.default_search_method;
-        base
+            .join(".config/miro-pdf/miro.conf"))
     }
 
     pub fn dispatch(&mut self, e: iced::keyboard::Event) -> Option<&BindableMessage> {

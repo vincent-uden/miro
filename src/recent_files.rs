@@ -26,7 +26,7 @@ impl RecentFiles {
     fn system_store_path() -> Result<PathBuf> {
         Ok(home::home_dir()
             .ok_or(anyhow!("No home directory could be determined"))?
-            .join("./.config/miro-pdf/recent_files.json"))
+            .join(".config/miro-pdf/recent_files.json"))
     }
 
     pub fn save(&self) -> Result<()> {

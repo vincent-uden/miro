@@ -74,7 +74,7 @@ impl BookmarkStore {
     fn system_store_path() -> Result<PathBuf> {
         Ok(home::home_dir()
             .ok_or(anyhow!("No home directory could be determined"))?
-            .join("./.config/miro-pdf/bookmarks.json"))
+            .join(".config/miro-pdf/bookmarks.json"))
     }
 
     pub fn save(&self) -> Result<()> {

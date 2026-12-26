@@ -15,7 +15,7 @@ use clap::Parser;
 use recent_files::RecentFiles;
 use config::Config;
 use iced::{window::icon::from_file_data, Color, Font, Theme};
-use tracing::info;
+use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
 
 use crate::app::AppMessage;
@@ -134,20 +134,32 @@ fn main() -> anyhow::Result<()> {
         None => eprintln!("Couldn't find home directory"),
     }
 
-    if let Ok(cfg) = Config::system_config() {
-        let mut config = CONFIG.write().unwrap();
-        *config = cfg;
-        info!(
-            "Using system config file located at {}",
-            Config::system_config_path()
-                .expect(
-                    "Managed to load a config file without being able to determine its location"
-                )
-                .canonicalize()
-                .unwrap()
-                .to_str()
-                .unwrap()
-        );
+    match Config::system_config() {
+        Ok(cfg) => {
+            let mut config = CONFIG.write().unwrap();
+            *config = cfg;
+            info!(
+                "Using system config file located at {}",
+                Config::system_config_path()
+                    .expect(
+                        "Managed to load a config file without being able to determine its location"
+                    )
+                    .canonicalize()
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+            );
+        }
+        Err(e) => {
+            error!(
+                "Failed to load system config at {} with error {}",
+                Config::system_config_path()
+                    .map(|pb| fs::canonicalize(&pb).unwrap_or(pb))
+                    .map(|pb| pb.to_string_lossy().to_string())
+                    .unwrap_or("<unkown>".to_string()),
+                e
+            );
+        }
     }
     let cfg_fullscreen;
     let cfg_presentation;
